@@ -18,6 +18,7 @@
 // writes that reaches the page as markup rather than as text, and
 // `javascript:` in an `href` is script on the page.
 
+use std.ascii
 use std.str
 use std.list
 use std.bytes
@@ -239,11 +240,11 @@ pub fn heading_id(text: Str, seen: [Str], prefix: Str) -> Str []
     var dash = false
     for i in 0..str.len(text)
         let b = str.byte_at_or(text, i, 0)
-        if mdscan.is_alnum(b) or b >= 0x80
+        if ascii.is_alnum(b) or b >= 0x80
             if dash and list.len(parts) > 0
                 list.push(parts, "-")
             dash = false
-            list.push(parts, str.from_byte(mdscan.lower_ascii(b)))
+            list.push(parts, str.from_byte(ascii.lower(b)))
         else
             dash = true
     let base = prefix + str.join(parts, "")
@@ -342,7 +343,7 @@ fn escaped_href(s: Str) -> Str
     var parts: [Str] = []
     for i in 0..str.len(s)
         let b = str.byte_at_or(s, i, 0)
-        if mdscan.is_alnum(b) or b > 32 and b < 127 and str.contains("-_.+!*(),%#@?=;:/$~", str.from_byte(b))
+        if ascii.is_alnum(b) or b > 32 and b < 127 and str.contains("-_.+!*(),%#@?=;:/$~", str.from_byte(b))
             list.push(parts, str.from_byte(b))
         elif b == '&'
             list.push(parts, "&amp;")

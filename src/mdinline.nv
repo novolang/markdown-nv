@@ -14,6 +14,7 @@
 // the block arena, so moving a run of nodes into a new parent is a few
 // index writes.
 
+use std.ascii
 use std.str
 use std.list
 use mdscan
@@ -246,7 +247,7 @@ fn step(var p: Inl, blocks: mdblock.Blocks, pos: Int) -> Int
     if c == '\\'
         return backslash(var p, pos)
     if c == '&'
-        return entity(p, pos)
+        return entity(var p, pos)
     if c == '<'
         return angle(var p, pos)
     if c == '*' or c == '_' or c == '~' and p.opts.strikethrough
@@ -687,7 +688,7 @@ fn footnote_ref(var p: Inl, blocks: mdblock.Blocks, pos: Int) -> Int
     var k = pos + 2
     for _ in k..p.n
         let b = peek(p, k)
-        if b == ']' or b < 0 or mdscan.is_ascii_space(b) or b == '['
+        if b == ']' or b < 0 or ascii.is_space(b) or b == '['
             break
         k = k + 1
     if k == pos + 2 or peek(p, k) != ']'
@@ -795,7 +796,7 @@ fn word_start(t: Str, k: Int) -> Bool
     if k == 0
         return true
     let b = str.byte_at_or(t, k - 1, 0)
-    mdscan.is_ascii_space(b) or b == '*' or b == '_' or b == '~' or b == '('
+    ascii.is_space(b) or b == '*' or b == '_' or b == '~' or b == '('
 
 // A `www.` or `http://`, `https://` or `ftp://` autolink at `k`, as
 // `(end, kind)`, or an end of -1.
@@ -825,7 +826,7 @@ fn url_at(t: Str, k: Int, n: Int) -> (Int, Int)
     var z = domain_end
     for _ in z..n
         let b = mdscan.at(t, z, n)
-        if b < 0 or mdscan.is_ascii_space(b) or b == '<' or b == '*' or b == '~' or b == '['
+        if b < 0 or ascii.is_space(b) or b == '<' or b == '*' or b == '~' or b == '['
                 or b == ']' or b == '`'
             break
         z = z + 1
@@ -844,12 +845,12 @@ fn valid_domain(t: Str, a: Int, n: Int) -> Int
     var prev_under = false
     for _ in a..n
         let b = mdscan.at(t, k, n)
-        if mdscan.is_alnum(b) or b == '-' or b >= 0x80
+        if ascii.is_alnum(b) or b == '-' or b >= 0x80
             k = k + 1
         elif b == '_'
             seg_under = true
             k = k + 1
-        elif b == '.' and mdscan.at(t, k + 1, n) >= 0 and (mdscan.is_alnum(mdscan.at(t, k + 1, n))
+        elif b == '.' and mdscan.at(t, k + 1, n) >= 0 and (ascii.is_alnum(mdscan.at(t, k + 1, n))
                 or mdscan.at(t, k + 1, n) == '-' or mdscan.at(t, k + 1, n) == '_')
             dots = dots + 1
             prev_under = last_under
@@ -878,7 +879,7 @@ fn trim_trailing(t: Str, a: Int, z: Int) -> Int
         elif b == ';'
             var k = e - 2
             for _ in a..e
-                if k <= a or not mdscan.is_alnum(str.byte_at_or(t, k, 0))
+                if k <= a or not ascii.is_alnum(str.byte_at_or(t, k, 0))
                     break
                 k = k - 1
             if k >= a and k < e - 2 and str.byte_at_or(t, k, 0) == '&'
@@ -907,7 +908,7 @@ fn email_at(t: Str, at: Int, n: Int) -> (Int, Int)
     var a = at
     for _ in 0..at
         let b = str.byte_at_or(t, a - 1, 0)
-        if a <= 0 or not (mdscan.is_alnum(b) or b == '.' or b == '-' or b == '_' or b == '+')
+        if a <= 0 or not (ascii.is_alnum(b) or b == '.' or b == '-' or b == '_' or b == '+')
             break
         a = a - 1
     if a == at or not word_start(t, a)
@@ -916,9 +917,9 @@ fn email_at(t: Str, at: Int, n: Int) -> (Int, Int)
     var dots = 0
     for _ in at + 1..n
         let b = mdscan.at(t, z, n)
-        if mdscan.is_alnum(b) or b == '-' or b == '_'
+        if ascii.is_alnum(b) or b == '-' or b == '_'
             z = z + 1
-        elif b == '.' and mdscan.is_alnum(mdscan.at(t, z + 1, n))
+        elif b == '.' and ascii.is_alnum(mdscan.at(t, z + 1, n))
             dots = dots + 1
             z = z + 1
         else

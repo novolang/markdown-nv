@@ -20,6 +20,7 @@
 // a reference definition may come after its use, and before it can say
 // whether a list is loose.
 
+use std.ascii
 use std.str
 use std.list
 use mdscan
@@ -649,7 +650,7 @@ fn anchor_at(s: Str, a: Int, e: Int) -> (Int, Int, Int)
         let b = mdscan.at(s, k, e)
         if b == '{'
             break
-        if mdscan.is_ascii_space(b) or b == '}'
+        if ascii.is_space(b) or b == '}'
             return (-1, 0, 0)
         k = k - 1
     if mdscan.at(s, k + 1, e) != '#' or k + 2 >= z - 1

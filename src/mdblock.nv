@@ -15,6 +15,7 @@
 // start of each paragraph when it closes, into a table the inline parser
 // reads.
 
+use std.ascii
 use std.str
 use std.list
 use mdscan
@@ -618,7 +619,7 @@ fn list_marker(ln: Line, interrupts: Bool) -> (Int, Int, Int, Int)
     var v = 0
     for _ in 0..10
         let b = peek(ln, i + n)
-        if not mdscan.is_digit(b)
+        if not ascii.is_digit(b)
             break
         v = v * 10 + (b - '0')
         n = n + 1
@@ -649,7 +650,7 @@ fn footnote_start(ln: Line) -> Int
         let b = peek(ln, k)
         if b == ']'
             break
-        if b < 0 or mdscan.is_ascii_space(b) or b == '['
+        if b < 0 or ascii.is_space(b) or b == '['
             return 0
         k = k + 1
     if k == ln.fns + 2 or peek(ln, k) != ']' or peek(ln, k + 1) != ':'

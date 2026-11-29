@@ -9,6 +9,7 @@
 //
 // The rules are CommonMark 0.31.2's, cited by section.
 
+use std.ascii
 use std.str
 use std.list
 use uclass
@@ -29,34 +30,11 @@ fn is_space_or_tab(b: Int) -> Bool
 fn is_line_end(b: Int) -> Bool
     b == '\n' or b == '\r' or b < 0
 
-// CommonMark's whitespace for the purpose of the scanners: space, tab,
-// line feed, line tabulation, form feed and carriage return.
-fn is_ascii_space(b: Int) -> Bool
-    b == ' ' or b == '\t' or b == '\n' or b == 11 or b == 12 or b == '\r'
-
-fn is_digit(b: Int) -> Bool
-    b >= '0' and b <= '9'
-
-fn is_hex(b: Int) -> Bool
-    is_digit(b) or b >= 'a' and b <= 'f' or b >= 'A' and b <= 'F'
-
-fn is_alpha(b: Int) -> Bool
-    b >= 'a' and b <= 'z' or b >= 'A' and b <= 'Z'
-
-fn is_alnum(b: Int) -> Bool
-    is_alpha(b) or is_digit(b)
-
 // An ASCII punctuation character (section 2.1): the characters that a
 // backslash can escape.
 fn is_ascii_punct(b: Int) -> Bool
     b >= '!' and b <= '/' or b >= ':' and b <= '@' or b >= '[' and b <= '`'
         or b >= '{' and b <= '~'
-
-fn lower_ascii(b: Int) -> Int
-    if b >= 'A' and b <= 'Z'
-        b + 32
-    else
-        b
 
 // The codepoint starting at byte `i`, and how many bytes it takes.  A
 // malformed sequence reads as U+FFFD, one byte long.
@@ -123,7 +101,7 @@ fn label_key(text: Str) -> Str
         if i >= n
             break
         let b = str.byte_at_or(text, i, 0)
-        if is_ascii_space(b)
+        if ascii.is_space(b)
             pending = list.len(parts) > 0
             i = i + 1
             continue
@@ -132,7 +110,7 @@ fn label_key(text: Str) -> Str
             pending = false
         var j = i
         for _ in i..n
-            if j >= n or is_ascii_space(str.byte_at_or(text, j, 0))
+            if j >= n or ascii.is_space(str.byte_at_or(text, j, 0))
                 break
             j = j + 1
         list.push(parts, str.slice(text, i, j))
@@ -301,7 +279,7 @@ fn starts_ci(s: Str, i: Int, end: Int, word: Str) -> Bool
     if i + n > end
         return false
     for k in 0..n
-        if lower_ascii(at(s, i + k, end)) != str.byte_at_or(word, k, 0)
+        if ascii.lower(at(s, i + k, end)) != str.byte_at_or(word, k, 0)
             return false
     true
 
@@ -312,9 +290,9 @@ fn tag_name_at(s: Str, i: Int, end: Int) -> (Str, Int)
     var parts: [Str] = []
     for _ in i..end
         let b = at(s, k, end)
-        if not is_alnum(b)
+        if not ascii.is_alnum(b)
             break
-        list.push(parts, str.from_byte(lower_ascii(b)))
+        list.push(parts, str.from_byte(ascii.lower(b)))
         k = k + 1
     (str.join(parts, ""), k)
 
@@ -333,7 +311,7 @@ fn html_block_start(s: Str, i: Int, end: Int, allow7: Bool) -> Int
         return 2
     if at(s, j, end) == '?'
         return 3
-    if at(s, j, end) == '!' and is_alpha(at(s, j + 1, end))
+    if at(s, j, end) == '!' and ascii.is_alpha(at(s, j + 1, end))
         return 4
     if starts_ci(s, j, end, "![cdata[")
         return 5
@@ -388,12 +366,12 @@ fn skip_tag_space(s: Str, i: Int, end: Int) -> Int
 
 // The end of an open tag at `i`, or -1.
 fn open_tag(s: Str, i: Int, end: Int) -> Int
-    if at(s, i, end) != '<' or not is_alpha(at(s, i + 1, end))
+    if at(s, i, end) != '<' or not ascii.is_alpha(at(s, i + 1, end))
         return -1
     var k = i + 2
     for _ in k..end
         let b = at(s, k, end)
-        if not (is_alnum(b) or b == '-')
+        if not (ascii.is_alnum(b) or b == '-')
             break
         k = k + 1
     var result = -1
@@ -418,12 +396,12 @@ fn open_tag(s: Str, i: Int, end: Int) -> Int
 // The end of one attribute at `i`, or -1.
 fn attribute(s: Str, i: Int, end: Int) -> Int
     let b0 = at(s, i, end)
-    if not (is_alpha(b0) or b0 == '_' or b0 == ':')
+    if not (ascii.is_alpha(b0) or b0 == '_' or b0 == ':')
         return -1
     var k = i + 1
     for _ in k..end
         let b = at(s, k, end)
-        if not (is_alnum(b) or b == '_' or b == '.' or b == ':' or b == '-')
+        if not (ascii.is_alnum(b) or b == '_' or b == '.' or b == ':' or b == '-')
             break
         k = k + 1
     let sp = skip_tag_space(s, k, end)
@@ -439,7 +417,7 @@ fn attribute(s: Str, i: Int, end: Int) -> Int
     var e = v
     for _ in v..end
         let b = at(s, e, end)
-        if b < 0 or is_ascii_space(b) or b == '"' or b == '\'' or b == '=' or b == '<'
+        if b < 0 or ascii.is_space(b) or b == '"' or b == '\'' or b == '=' or b == '<'
                 or b == '>' or b == '`'
             break
         e = e + 1
@@ -450,12 +428,12 @@ fn attribute(s: Str, i: Int, end: Int) -> Int
 
 // The end of a closing tag at `i`, or -1.
 fn closing_tag(s: Str, i: Int, end: Int) -> Int
-    if at(s, i, end) != '<' or at(s, i + 1, end) != '/' or not is_alpha(at(s, i + 2, end))
+    if at(s, i, end) != '<' or at(s, i + 1, end) != '/' or not ascii.is_alpha(at(s, i + 2, end))
         return -1
     var k = i + 3
     for _ in k..end
         let b = at(s, k, end)
-        if not (is_alnum(b) or b == '-')
+        if not (ascii.is_alnum(b) or b == '-')
             break
         k = k + 1
     let sp = skip_tag_space(s, k, end)
@@ -467,7 +445,7 @@ fn closing_tag(s: Str, i: Int, end: Int) -> Int
 // The end of any raw HTML at `i` (section 6.6), or -1.
 fn raw_html(s: Str, i: Int, end: Int) -> Int
     let b1 = at(s, i + 1, end)
-    if is_alpha(b1)
+    if ascii.is_alpha(b1)
         return open_tag(s, i, end)
     if b1 == '/'
         return closing_tag(s, i, end)
@@ -482,7 +460,7 @@ fn raw_html(s: Str, i: Int, end: Int) -> Int
             return find_from(s, i + 4, end, "-->")
         if starts_ci(s, i + 2, end, "[cdata[")
             return find_from(s, i + 9, end, "]]>")
-        if is_alpha(at(s, i + 2, end))
+        if ascii.is_alpha(at(s, i + 2, end))
             return find_from(s, i + 2, end, ">")
     -1
 
@@ -498,12 +476,12 @@ fn find_from(s: Str, i: Int, end: Int, pat: Str) -> Int
 
 // An autolink at `i`, as `(end, is_email)`, or an end of -1.
 fn autolink(s: Str, i: Int, end: Int) -> (Int, Bool)
-    if not is_alpha(at(s, i + 1, end))
+    if not ascii.is_alpha(at(s, i + 1, end))
         return email_autolink(s, i, end)
     var k = i + 2
     for _ in k..end
         let b = at(s, k, end)
-        if not (is_alnum(b) or b == '+' or b == '.' or b == '-')
+        if not (ascii.is_alnum(b) or b == '+' or b == '.' or b == '-')
             break
         k = k + 1
     let scheme = k - (i + 1)
@@ -523,7 +501,7 @@ fn email_autolink(s: Str, i: Int, end: Int) -> (Int, Bool)
     var k = i + 1
     for _ in k..end
         let b = at(s, k, end)
-        if not (is_alnum(b) or b > ' ' and b < 127 and str.contains(".!#$%&'*+/=?^_`{|}~-", str.from_byte(b)))
+        if not (ascii.is_alnum(b) or b > ' ' and b < 127 and str.contains(".!#$%&'*+/=?^_`{|}~-", str.from_byte(b)))
             break
         k = k + 1
     if k == i + 1 or at(s, k, end) != '@'
@@ -534,7 +512,7 @@ fn email_autolink(s: Str, i: Int, end: Int) -> (Int, Bool)
         let start = k
         for _ in 0..63
             let b = at(s, k, end)
-            if not (is_alnum(b) or b == '-')
+            if not (ascii.is_alnum(b) or b == '-')
                 break
             k = k + 1
         if k == start or at(s, start, end) == '-' or at(s, k - 1, end) == '-'
@@ -568,7 +546,7 @@ fn link_label(s: Str, i: Int, end: Int) -> Int
             k = k + 2
             nonblank = true
             continue
-        if not is_ascii_space(b)
+        if not ascii.is_space(b)
             nonblank = true
         k = k + 1
     -1
@@ -657,9 +635,9 @@ fn entity(s: Str, i: Int, end: Int) -> ([Int], Int)
         var v = 0
         for _ in 0..8
             let b = at(s, k, end)
-            if hex and is_hex(b)
-                v = v * 16 + hex_value(b)
-            elif not hex and is_digit(b)
+            if hex and ascii.is_hex_digit(b)
+                v = v * 16 + ascii.hex_value(b)
+            elif not hex and ascii.is_digit(b)
                 v = v * 10 + (b - '0')
             else
                 break
@@ -672,7 +650,7 @@ fn entity(s: Str, i: Int, end: Int) -> ([Int], Int)
         return ([v], k + 1)
     var k = i + 1
     for _ in 0..32
-        if not is_alnum(at(s, k, end))
+        if not ascii.is_alnum(at(s, k, end))
             break
         k = k + 1
     if k == i + 1 or at(s, k, end) != ';'
@@ -681,14 +659,6 @@ fn entity(s: Str, i: Int, end: Int) -> ([Int], Int)
     if list.len(cps) == 0
         return (none, i)
     (cps, k + 1)
-
-fn hex_value(b: Int) -> Int
-    if is_digit(b)
-        b - '0'
-    elif b >= 'a'
-        b - 'a' + 10
-    else
-        b - 'A' + 10
 
 // The UTF-8 bytes of a codepoint.
 fn utf8(cp: Int) -> Str
