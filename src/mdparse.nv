@@ -363,19 +363,8 @@ pub fn slice(p: MdParser, r: MdRange) -> Str []
 // println(str.from_int(mdparse.line_of(mdparse.parser("a\nb\n"), 2)))   // 2
 // ```
 pub fn line_of(p: MdParser, offset: Int) -> Int []
-    var lo = 0
-    var hi = list.len(p.lines) - 1
-    if hi < 0
-        return 1
-    for _ in 0..64
-        if lo >= hi
-            break
-        let mid = (lo + hi + 1) / 2
-        if p.lines[mid] <= offset
-            lo = mid
-        else
-            hi = mid - 1
-    lo + 1
+    let last = list.lower_bound_by(p.lines, start => (if start <= offset then -1 else 0)) - 1
+    math.max(last, 0) + 1
 
 // line_starts is the byte offset of every line in the document.
 //

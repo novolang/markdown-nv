@@ -660,10 +660,6 @@ fn entity(s: Str, i: Int, end: Int) -> ([Int], Int)
         return (none, i)
     (cps, k + 1)
 
-// The UTF-8 bytes of a codepoint.
-fn utf8(cp: Int) -> Str
-    str.from_char(cp)
-
 // `s` with its backslash escapes and its entity references replaced by
 // the characters they stand for: what a link destination, a title and
 // an info string mean (sections 2.4 and 2.5).
@@ -688,7 +684,7 @@ fn unescape(s: Str) -> Str
             if list.len(e.0) > 0
                 list.push(parts, str.slice(s, run, i))
                 for cp in e.0
-                    list.push(parts, utf8(cp))
+                    list.push(parts, str.from_char(cp))
                 i = e.1
                 run = i
             else
@@ -757,17 +753,8 @@ fn segs(source: Str, starts: [Int], ends: [Int], join_lens: [Int]) -> Segs
 // The piece that position `p` of the joined text falls in, or its
 // line ending: the last piece that starts at or before `p`.
 fn seg_of(g: Segs, p: Int) -> Int
-    var lo = 0
-    var hi = list.len(g.at) - 1
-    for _ in 0..64
-        if lo >= hi
-            break
-        let mid = (lo + hi + 1) / 2
-        if g.at[mid] <= p
-            lo = mid
-        else
-            hi = mid - 1
-    lo
+    let last = list.lower_bound_by(g.at, start => (if start <= p then -1 else 0)) - 1
+    math.max(last, 0)
 
 // The source position of position `p` of the joined text.
 //
